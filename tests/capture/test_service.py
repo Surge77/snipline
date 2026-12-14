@@ -13,6 +13,7 @@ import pytest
 from snipline.capture.fake_backend import FakeBackend, pixel_value
 from snipline.capture.service import CaptureService
 from snipline.platform.geometry import MonitorInfo, PhysicalRect
+from snipline.platform.monitors import virtual_desktop_of
 
 
 def _service(backend: FakeBackend, monitors: list[MonitorInfo]) -> CaptureService:
@@ -146,3 +147,26 @@ def test_close_releases_the_backend(backend: FakeBackend) -> None:
     service.close()
 
     assert backend.closed
+
+
+def test_freezing_the_desktop_reads_the_monitor_layout_once(
+    backend: FakeBackend, layout: list[MonitorInfo]
+) -> None:
+    # Two enumerations per capture put a second EnumDisplayMonitors walk on the span the
+    # benchmark measures, and let the frame and the layout it is sliced against disagree if
+    # a display changes in between.
+    calls = 0
+
+    def counting_provider() -> list[MonitorInfo]:
+        nonlocal calls
+        calls += 1
+        return layout
+
+    service = CaptureService(backend=backend, monitors_provider=counting_provider)
+
+    frame, monitors = service.grab_desktop_with_monitors()
+
+    assert list(monitors) == layout
+    # From the returned layout, not desktop_rect(): that would enumerate a second time.
+    assert frame.rect == virtual_desktop_of(monitors)
+    assert calls == 1
