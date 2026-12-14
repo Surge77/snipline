@@ -21,7 +21,7 @@ classifiers = [
     "Topic :: Multimedia :: Graphics :: Capture :: Screen Capture",
 ]
 dependencies = [
-    "PySide6==6.11.1",
+    "PySide6==6.12.1",
     "mss==10.2.0",
     "pillow==13.0.0",
     "numpy==2.4.6",

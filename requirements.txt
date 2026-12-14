@@ -1,7 +1,7 @@
 # Runtime dependencies. Pinned exact — see docs/DECISIONS.md for why each was chosen.
 
 # Qt 6 bindings. LGPL, unlike PyQt6's GPL. Do not swap without reading D1.
-PySide6==6.11.1
+PySide6==6.12.1
 
 # Screen capture via GDI BitBlt. Returns a raw BGRA buffer. See D3.
 mss==10.2.0
