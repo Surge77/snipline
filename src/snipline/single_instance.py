@@ -148,6 +148,11 @@ class SingleInstance(QObject):
         Only the holder unlinks the name. A secondary instance doing it would delete the
         primary's pipe out from under it, and the next launch would then start a second tray
         icon whose hotkey registration is guaranteed to fail.
+
+        ``QLocalServer.close()`` already removes the socket file it created on Unix (on
+        Windows there is no file). Calling ``removeServer()`` afterwards would be a second,
+        unsynchronised unlink: if a new instance reclaimed the name and started listening in
+        between, its live socket would be deleted, leaving it running but unreachable.
         """
         if self._server is None:
             return
@@ -155,7 +160,6 @@ class SingleInstance(QObject):
         self._server.close()
         self._server.deleteLater()
         self._server = None
-        QLocalServer.removeServer(self._server_name)
 
 
 def run_or_signal_existing(

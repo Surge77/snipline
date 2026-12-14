@@ -9,8 +9,10 @@ from __future__ import annotations
 import uuid
 
 import pytest
+from PySide6.QtNetwork import QLocalServer
 from pytestqt.qtbot import QtBot
 
+from snipline import single_instance
 from snipline.single_instance import CAPTURE_COMMAND, SingleInstance, run_or_signal_existing
 
 
@@ -153,6 +155,7 @@ def test_a_refused_instance_does_not_unlink_the_holders_pipe(server_name: str) -
     # the next launch starts a second tray icon whose hotkey registration cannot succeed.
     first = SingleInstance(server_name)
     second = SingleInstance(server_name)
+    third = SingleInstance(server_name)
     try:
         assert first.try_become_primary()
         assert not second.try_become_primary()
@@ -160,6 +163,49 @@ def test_a_refused_instance_does_not_unlink_the_holders_pipe(server_name: str) -
         second.close()
 
         assert first.is_primary
-        assert not SingleInstance(server_name).try_become_primary()
+        assert not third.try_become_primary()
     finally:
-        first.close()
+        # Every instance, so a failed assertion cannot leave a server holding the name.
+        for instance in (third, second, first):
+            instance.close()
+
+
+def test_closing_unlinks_the_name_only_through_the_server_itself(
+    server_name: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # QLocalServer.close() already removes its own socket file on Unix. A second unlink by
+    # name afterwards races a relaunch that has just reclaimed the name and deletes its live
+    # socket, leaving the new primary running but unreachable.
+    removed: list[str] = []
+
+    class SpyServer(QLocalServer):
+        @staticmethod
+        def removeServer(name: str) -> bool:  # noqa: N802 - Qt API name
+            removed.append(name)
+            return QLocalServer.removeServer(name)
+
+    monkeypatch.setattr(single_instance, "QLocalServer", SpyServer)
+    instance = SingleInstance(server_name)
+    try:
+        assert instance.try_become_primary()
+        removed.clear()  # reclaiming a stale name on startup is expected
+    finally:
+        instance.close()
+
+    assert removed == []
+
+
+def test_a_relaunch_after_close_is_reachable(server_name: str, qtbot: QtBot) -> None:
+    first = SingleInstance(server_name)
+    assert first.try_become_primary()
+    first.close()
+
+    second = SingleInstance(server_name)
+    sender = SingleInstance(server_name)
+    try:
+        assert second.try_become_primary()
+        with qtbot.waitSignal(second.command_received, timeout=2000):
+            assert sender.send_command()
+    finally:
+        sender.close()
+        second.close()
