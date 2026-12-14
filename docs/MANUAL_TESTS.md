@@ -147,9 +147,10 @@ is unit tested; what they are checking is that the geometry reaches the display 
       Repaints are now partial, so anything left over shows up here and nowhere else.
 - [ ] The size label stays legible when the selection is against the top edge, where it flips
       to sit inside the selection.
-- [ ] Every monitor gets an overlay window on a mixed-DPI desktop. Screens are matched to
-      monitors by nearest origin within a tolerance, so a missing overlay on one panel means
-      the tolerance is wrong, not that the panel is unsupported.
+- [ ] Every monitor gets an overlay window on a mixed-DPI desktop. If one panel has none,
+      narrow it down before changing anything: check the monitor enumeration lists the panel,
+      then the logical-to-physical geometry of its Qt screen, then the origin match (screens
+      are matched to monitors by nearest origin within a tolerance), then window creation.
 - [ ] In the editor, the Select tool picks up a placed annotation and moves it; the drawing
       tools do not.
 - [ ] A redaction moved with the Select tool re-processes the area it now covers, and the

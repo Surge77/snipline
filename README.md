@@ -7,12 +7,14 @@ Built to be correct on the setups most hobby screenshot tools break on: **multi-
 DPI** (a 4K 150% panel next to a 1080p 100% panel), negative-coordinate monitor layouts, and
 per-monitor scaling changes while the app is running.
 
-> **Status:** v1 complete. All six milestones shipped, 448 tests green, and the packaged
+> **Status:** implementation complete, release candidate. All six milestones shipped, 448 tests green, and the packaged
 > `Snipline.exe` builds and runs. See [`docs/PLAN.md`](docs/PLAN.md) for the milestone-by-milestone
 > build order and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the layer design.
 >
-> Multi-monitor mixed-DPI *timing* is still unmeasured — see the caveat under
-> [Measured numbers](#measured-numbers).
+> It is not v1.0 until the manual release gates in [`docs/MANUAL_TESTS.md`](docs/MANUAL_TESTS.md)
+> pass on real hardware: global hotkey, tray, clipboard, the packaged build, and multi-monitor
+> mixed-DPI timing, which is still unmeasured (see the caveat under
+> [Measured numbers](#measured-numbers)).
 
 ---
 
