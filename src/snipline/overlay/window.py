@@ -88,6 +88,9 @@ class OverlayWindow(QWidget):
         self.setScreen(screen)
         self.setGeometry(screen.geometry())
         self._painted: QRect | None = None
+        # The size label is as wide as its text, so it can reach past _CHROME_MARGIN beside a
+        # narrow selection. Tracked separately so a partial repaint always clears it.
+        self._painted_label: QRect | None = None
 
     def refresh(self) -> None:
         """Repaint only what the selection change can have altered.
@@ -98,18 +101,21 @@ class OverlayWindow(QWidget):
         """
         current = self._local_selection()
         previous = self._painted
+        previous_label = self._painted_label
         self._painted = current
+        self._painted_label = self.label_box(current) if current is not None else None
 
         if current is None or previous is None:
             self.update()  # appearing or clearing re-dims the whole screen
             return
 
-        changed = current.united(previous)
-        self.update(
-            changed.adjusted(
-                -_CHROME_MARGIN, -_CHROME_MARGIN, _CHROME_MARGIN, _CHROME_MARGIN
-            )
+        changed = current.united(previous).adjusted(
+            -_CHROME_MARGIN, -_CHROME_MARGIN, _CHROME_MARGIN, _CHROME_MARGIN
         )
+        for label in (previous_label, self._painted_label):
+            if label is not None:
+                changed = changed.united(label)
+        self.update(changed)
 
     def show_on_screen(self) -> None:
         self.showFullScreen()
@@ -170,23 +176,38 @@ class OverlayWindow(QWidget):
             ),
         ]
 
-    def _draw_size_label(self, painter: QPainter, selection: QRect) -> None:
+    def _label_text(self) -> str | None:
         physical = self._model.rect
         if physical is None:
-            return
-
+            return None
         # Physical pixels, not logical: the number shown must be the size of the file the
         # user ends up with.
-        text = f"{physical.width} x {physical.height}"
-        metrics = painter.fontMetrics()
-        box = metrics.boundingRect(text).adjusted(
+        return f"{physical.width} x {physical.height}"
+
+    def label_box(self, selection: QRect) -> QRect | None:
+        """Where the size label is painted for ``selection``, or None when there is none.
+
+        Public so partial repaints can be checked against it: the box is as wide as its
+        text, so beside a narrow selection it extends past the fixed chrome margin.
+        """
+        text = self._label_text()
+        if text is None:
+            return None
+
+        box = self.fontMetrics().boundingRect(text).adjusted(
             -_LABEL_PADDING, -_LABEL_PADDING, _LABEL_PADDING, _LABEL_PADDING
         )
-
         anchor = QPoint(selection.left(), selection.top() - box.height() - _LABEL_MARGIN)
         if anchor.y() < 0:  # selection is against the top edge; put the label inside it
             anchor.setY(selection.top() + _LABEL_MARGIN)
         box.moveTopLeft(anchor)
+        return box
+
+    def _draw_size_label(self, painter: QPainter, selection: QRect) -> None:
+        text = self._label_text()
+        box = self.label_box(selection)
+        if text is None or box is None:
+            return
 
         painter.fillRect(box, _LABEL_BACKGROUND)
         painter.setPen(QColor("#FFFFFF"))
