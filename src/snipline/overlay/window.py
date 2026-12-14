@@ -92,6 +92,9 @@ class OverlayWindow(QWidget):
         self.setScreen(screen)
         self.setGeometry(screen.geometry())
         self._painted: QRect | None = None
+        # The size label is as wide as its text, so it can reach past _CHROME_MARGIN beside a
+        # narrow selection. Tracked separately so a partial repaint always clears it.
+        self._painted_label: QRect | None = None
 
     def refresh(self) -> None:
         """Repaint only what the selection change can have altered.
@@ -102,18 +105,21 @@ class OverlayWindow(QWidget):
         """
         current = self._local_selection()
         previous = self._painted
+        previous_label = self._painted_label
         self._painted = current
+        self._painted_label = self.label_box(current) if current is not None else None
 
         if current is None or previous is None:
             self.update()  # appearing or clearing re-dims the whole screen
             return
 
-        changed = current.united(previous)
-        self.update(
-            changed.adjusted(
-                -_CHROME_MARGIN, -_CHROME_MARGIN, _CHROME_MARGIN, _CHROME_MARGIN
-            )
+        changed = current.united(previous).adjusted(
+            -_CHROME_MARGIN, -_CHROME_MARGIN, _CHROME_MARGIN, _CHROME_MARGIN
         )
+        for label in (previous_label, self._painted_label):
+            if label is not None:
+                changed = changed.united(label)
+        self.update(changed)
 
     def show_on_screen(self) -> None:
         self.showFullScreen()
@@ -199,6 +205,21 @@ class OverlayWindow(QWidget):
                 band_height,
             ),
         ]
+
+    def label_box(self, selection: QRect) -> QRect | None:
+        """Where the size readout is painted for ``selection``, or None when there is none.
+
+        Public so partial repaints can be checked against it: the pill is as wide as its
+        text, so beside a narrow selection it reaches past the fixed chrome margin. Grown by
+        a pixel on each side for the antialiased pill edge.
+        """
+        physical = self._model.rect
+        if physical is None:
+            return None
+        box = chrome.size_readout_box(
+            self.fontMetrics(), selection, self.rect(), physical.width, physical.height
+        )
+        return box.toAlignedRect().adjusted(-1, -1, 1, 1)
 
     def _draw_size_label(self, painter: QPainter, selection: QRect) -> None:
         physical = self._model.rect

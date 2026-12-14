@@ -13,6 +13,7 @@ import pytest
 from snipline.capture.fake_backend import FakeBackend, pixel_value
 from snipline.capture.service import CaptureService
 from snipline.platform.geometry import MonitorInfo, PhysicalRect
+from snipline.platform.monitors import virtual_desktop_of
 
 
 def _service(backend: FakeBackend, monitors: list[MonitorInfo]) -> CaptureService:
@@ -165,6 +166,7 @@ def test_freezing_the_desktop_reads_the_monitor_layout_once(
 
     frame, monitors = service.grab_desktop_with_monitors()
 
-    assert calls == 1
     assert list(monitors) == layout
-    assert frame.rect == service.desktop_rect()
+    # From the returned layout, not desktop_rect(): that would enumerate a second time.
+    assert frame.rect == virtual_desktop_of(monitors)
+    assert calls == 1

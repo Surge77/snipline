@@ -28,6 +28,7 @@ __all__ = [
     "paint_handles",
     "paint_hint",
     "paint_size_readout",
+    "size_readout_box",
 ]
 
 HANDLE_SIZE = 9
@@ -122,7 +123,11 @@ def size_readout_rect(painter: QPainter, selection: QRect, bounds: QRect) -> QRe
 
     Kept separate from the painting so the placement rule is assertable.
     """
-    rect = _pill_rect(painter.fontMetrics(), "0000 x 0000")
+    return _readout_slot(painter.fontMetrics(), selection, bounds)
+
+
+def _readout_slot(metrics: QFontMetrics, selection: QRect, bounds: QRect) -> QRectF:
+    rect = _pill_rect(metrics, "0000 x 0000")
     x = float(selection.left())
     y = float(selection.top()) - rect.height() - _PILL_MARGIN
 
@@ -135,6 +140,21 @@ def size_readout_rect(painter: QPainter, selection: QRect, bounds: QRect) -> QRe
     return rect
 
 
+def _readout_text(width: int, height: int) -> str:
+    # The multiplication sign, not the letter x. It is the one character in the overlay a
+    # user actually reads, and 'x' next to digits looks like a variable.
+    return f"{width} × {height}"
+
+
+def size_readout_box(
+    metrics: QFontMetrics, selection: QRect, bounds: QRect, width: int, height: int
+) -> QRectF:
+    """The exact rect ``paint_size_readout`` fills, so a repaint can invalidate all of it."""
+    rect = _pill_rect(metrics, _readout_text(width, height))
+    rect.moveTopLeft(_readout_slot(metrics, selection, bounds).topLeft())
+    return rect
+
+
 def paint_size_readout(
     painter: QPainter, selection: QRect, bounds: QRect, width: int, height: int
 ) -> None:
@@ -143,13 +163,8 @@ def paint_size_readout(
     Physical, not logical: the number shown has to be the size of the file the user ends up
     with, or it is decoration.
     """
-    # The multiplication sign, not the letter x. It is the one character in the overlay a
-    # user actually reads, and 'x' next to digits looks like a variable.
-    text = f"{width} × {height}"
-    rect = _pill_rect(painter.fontMetrics(), text)
-    placed = size_readout_rect(painter, selection, bounds)
-    rect.moveTopLeft(placed.topLeft())
-    _paint_pill(painter, rect, text, QColor(theme.TEXT_PRIMARY))
+    rect = size_readout_box(painter.fontMetrics(), selection, bounds, width, height)
+    _paint_pill(painter, rect, _readout_text(width, height), QColor(theme.TEXT_PRIMARY))
 
 
 def hint_rect(painter: QPainter, bounds: QRect) -> QRectF:

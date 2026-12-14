@@ -178,6 +178,27 @@ def test_freehand_discards_points_too_close_to_matter(qapp: QApplication) -> Non
     assert item.add_point(QPointF(20, 20))
 
 
+def test_a_live_stroke_grows_its_bounds_and_publishes_its_path_on_release(
+    qapp: QApplication,
+) -> None:
+    # The path is published once per stroke, not on every move: setPath() walks the whole
+    # path for its bounds, and sharing it makes the next lineTo() copy every element.
+    tool = FreehandTool()
+    item = tool.press(QPointF(0, 0))
+    assert isinstance(item, FreehandItem)
+    for step in range(1, 11):
+        tool.move(QPointF(step * 5, step * 3))
+
+    assert item.is_live
+    assert item.boundingRect().contains(QPointF(50, 30))
+
+    tool.release(QPointF(60, 36))
+
+    assert not item.is_live
+    assert item.path().elementCount() == item.point_count
+    assert item.path().currentPosition() == QPointF(60, 36)
+
+
 def test_a_freehand_dot_is_not_committed(qapp: QApplication) -> None:
     tool = FreehandTool()
     tool.press(QPointF(10, 10))
