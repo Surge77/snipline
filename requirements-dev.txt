@@ -7,7 +7,7 @@ pytest-qt==4.5.0
 pytest-cov==7.1.0
 
 pyright==1.1.414
-ruff==0.17.7
+ruff==0.17.8
 
 # Packaging. --onedir only; see D10.
 pyinstaller==6.22.3
